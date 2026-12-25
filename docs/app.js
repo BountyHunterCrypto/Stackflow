@@ -260,6 +260,22 @@
     throw new Error('Repo ' + owner + '/' + repo + ' was created but has no files yet — open GitHub in a few seconds and run again (it will reuse the repo).');
   }
 
+  /* Rename the Render service in render.yaml so a 1-click Blueprint deploy on render.com/deploy never
+     collides with the original repo's globally-unique onrender.com name. */
+  async function patchRenderYamlName(token, owner, repo, newName) {
+    try {
+      const f = await ghApi(token, 'GET', '/repos/' + owner + '/' + repo + '/contents/render.yaml');
+      if (!f || !f.content) return false;
+      const text = atob(String(f.content).replace(/\s+/g, ''));
+      const patched = text.replace(/^(\s*name:\s*).*$/m, '$1' + newName);
+      if (patched === text) return true;
+      await ghApi(token, 'PUT', '/repos/' + owner + '/' + repo + '/contents/render.yaml', {
+        message: 'Stackflow: unique Render service name', content: bytesToB64(new TextEncoder().encode(patched)), sha: f.sha, branch: 'main',
+      });
+      return true;
+    } catch (e) { return false; }
+  }
+
   function buildCredsSheet(ctx) {
     const L = [];
     L.push('STACKFLOW CREDENTIALS — ' + ctx.siteName);
@@ -323,8 +339,8 @@
     const adminToken = chosenPassword();
     if (!adminToken) { log('Enter a custom password or switch to auto-generate.', 'err'); return; }
     if (pwMode === 'custom' && adminToken.length < 8) { log('Custom password should be at least 8 characters.', 'err'); return; }
-    if (useRender && !renderKey) { log('Render is ticked but no Render API key was entered — untick Render or paste your key.', 'err'); return; }
-    if (useCron && !cronKey) { log('Keep-alive cron is ticked but no cron-job.org API key was entered — untick it or paste the key.', 'err'); return; }
+    // Render API key is OPTIONAL: without it we show the 1-click Deploy to Render Blueprint link instead.
+    if (useCron && !cronKey && useRender && renderKey) { log('Keep-alive cron is ticked but no cron-job.org API key was entered — the cron job will be skipped.', 'warn'); }
     if (useWorker && (!cfToken || !cfAccount)) { log('Cloudflare Worker is ticked — both the Cloudflare API token and Account ID are required.', 'err'); return; }
 
     btn.disabled = true;
@@ -342,6 +358,11 @@
       state.lastRepo = { owner: owner, repo: repo, branch: branch };
       const repoBase = 'https://github.com/' + owner + '/' + repo;
       links.push({ title: 'New repository', url: repoBase, note: 'Your copy — auto-deploys on every push.' });
+      if (tpl.hasRender) {
+        const uniqueRenderName = renderName || repo;
+        const patched = await patchRenderYamlName(token, owner, repo, uniqueRenderName);
+        log(patched ? '✓ render.yaml service name set to “' + esc(uniqueRenderName) + '” (so a Blueprint deploy never collides).' : 'ℹ Could not patch render.yaml automatically — rename its service name before using a Blueprint deploy.', patched ? 'ok' : 'warn');
+      }
 
       log('3/8 · Generating secrets (in this browser only)…', 'muted');
       const sessionSecret = randomToken(48);
@@ -393,21 +414,25 @@
         }
       };
       let renderUrl = '';
-      if (tpl.hasRender && (useRender || useCron)) {
+      const canAutoRender = useRender && !!renderKey;
+      if (tpl.hasRender && canAutoRender) {
+        const wantCronNow = useCron && !!cronKey;
         const inputs = {
-          create_render: useRender ? 'true' : 'false',
-          render_service_name: useRender ? renderName : '',
+          create_render: 'true',
+          render_service_name: renderName || repo,
           render_region: renderRegion,
-          render_url: useRender ? ('https://' + renderName + '.onrender.com') : '',
-          create_cron: (useCron && useRender) ? 'true' : 'false',
+          render_url: 'https://' + (renderName || repo) + '.onrender.com',
+          create_cron: wantCronNow ? 'true' : 'false',
         };
-        const ok = await dispatch(tpl.setupWorkflow, 'Stackflow Setup (Render service' + (useCron && useRender ? ' + keep-alive cron' : '') + ')', inputs);
-        if (useRender) {
-          renderUrl = 'https://' + renderName + '.onrender.com';
-          links.push({ title: 'Render backend' + (ok ? ' (building now)' : ''), url: renderUrl, note: ok ? 'Created by your repo\'s Stackflow Setup workflow — first build ~1–2 min. Admin endpoint locked with PITTOOL_ADMIN_TOKEN.' : 'Run the Stackflow Setup workflow in your repo Actions tab.' });
-        }
-        if (useCron && !useRender) log('– Keep-alive cron skipped (it needs a Render service URL).', 'muted');
+        const ok = await dispatch(tpl.setupWorkflow, 'Stackflow Setup (Render service' + (wantCronNow ? ' + keep-alive cron' : '') + ')', inputs);
+        renderUrl = 'https://' + (renderName || repo) + '.onrender.com';
+        links.push({ title: 'Render backend' + (ok ? ' (building now)' : ''), url: renderUrl, note: ok ? 'Created by your repo\'s Stackflow Setup workflow — first build ~1–2 min. Admin endpoint locked with PITTOOL_ADMIN_TOKEN.' : 'Run the Stackflow Setup workflow in your repo Actions tab.' });
+      } else if (tpl.hasRender && useRender) {
+        log('ℹ No Render API key — skipping automatic Render creation. Use the 1-click “Deploy to Render” Blueprint link in the results below (no key needed).', 'warn');
+        links.push({ title: '🟣 Deploy Render — 1-click Blueprint (no API key needed)', url: 'https://render.com/deploy?repo=' + encodeURIComponent('https://github.com/' + owner + '/' + repo), note: 'Opens Render with your repo selected → click “Deploy Blueprint”. Free plan; Render generates PITTOOL_ADMIN_TOKEN itself. (Connect GitHub in Render → Account Settings → GitHub first.)' });
+        links.push({ title: 'Render dashboard', url: 'https://dashboard.render.com/', note: 'After the Blueprint deploy, copy your service URL from here. Keep it awake with the keepalive/ Worker (npx wrangler deploy) or cron-job.org.' });
       }
+      if (tpl.hasRender && useCron && !canAutoRender) log('– Keep-alive cron skipped (it is created automatically only when Stackflow creates the Render service with a Render API key).', 'muted');
       if (useWorker) {
         const ok = await dispatch(tpl.workerWorkflow, 'Deploy Cloudflare Worker + D1');
         try {

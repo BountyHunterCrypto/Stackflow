@@ -104,8 +104,8 @@
         <div class="stack-item">
           <label class="check"><input type="checkbox" id="useRender" checked> <b>🟣 Render</b> — full Python backend (free web service, sleeps 15 min idle unless kept alive)</label>
           <div class="grid sub">
-            <label class="field wide"><span>Render API key <em>(<a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Account Settings → API Keys ↗</a>; connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render → Account Settings → GitHub ↗</a> first)</em></span>
-              <input id="renderKey" type="password" autocomplete="off" placeholder="rnd_…">
+            <label class="field wide"><span>Render API key <em>(OPTIONAL — leave blank to get a 1-click “Deploy to Render” Blueprint button instead; with a key, Stackflow creates the service for you. Key: <a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Account Settings → API Keys ↗</a> · connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render ↗</a> first)</em></span>
+              <input id="renderKey" type="password" autocomplete="off" placeholder="rnd_… (optional)">
             </label>
             <label class="field"><span>Render service name <em>(blank = repo name)</em></span>
               <input id="renderName" type="text" placeholder="pittool-site">
@@ -188,7 +188,7 @@
           <thead><tr><th>Thing</th><th>Where to get it</th><th>Used for</th></tr></thead>
           <tbody>
             <tr><td><b>GitHub token</b> (required)</td><td><a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Stackflow%20Builder" target="_blank" rel="noopener">Create classic PAT (repo + workflow pre-selected) ↗</a></td><td>create the repo, save secrets, enable Pages, start workflows</td></tr>
-            <tr><td><b>Render API key</b> (optional)</td><td><a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Render → Account Settings → API Keys ↗</a> · connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render dashboard ↗</a></td><td>auto-create the free Render web service</td></tr>
+            <tr><td><b>Render API key</b> (optional — not required)</td><td><a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Render → Account Settings → API Keys ↗</a> · connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render dashboard ↗</a>. <b>No key?</b> Leave it blank and click the 1-click <b>Deploy to Render</b> Blueprint button in the results (Render generates the admin token itself).</td><td>auto-create the free Render web service (optional convenience)</td></tr>
             <tr><td><b>cron-job.org API key</b> (optional)</td><td><a href="https://console.cron-job.org/settings" target="_blank" rel="noopener">cron-job.org Console → Settings ↗</a></td><td>auto-create the 10-minute keep-alive ping</td></tr>
             <tr><td><b>Cloudflare token + Account ID</b> (optional)</td><td><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">API tokens ↗</a> (Edit Cloudflare Workers + Account → D1 → Edit) · Account ID on <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Workers &amp; Pages ↗</a></td><td>auto-create D1 + deploy the Worker backend</td></tr>
             <tr><td><b>Hypixel API key</b> (optional)</td><td><a href="https://developer.hypixel.net/" target="_blank" rel="noopener">developer.hypixel.net ↗</a></td><td>live Hypixel data on Render (otherwise PitPanda's public cache is used)</td></tr>

@@ -300,6 +300,25 @@ def cron_ensure_job(api_key: str, target_url: str, title: str = "Stackflow keep-
     return job_id
 
 
+def patch_render_yaml_name(repo_full: str, branch: str, new_name: str) -> None:
+    """Rename the Render service in render.yaml so a 1-click Blueprint deploy never collides on onrender.com."""
+    import base64
+    import re
+    cur = gh_api("GET", f"repos/{repo_full}/contents/render.yaml?ref={branch}", check=False)
+    if not (isinstance(cur, dict) and cur.get("content")):
+        return
+    text = base64.b64decode(cur["content"]).decode("utf-8", "replace")
+    patched = re.sub(r"(?m)^(\s*name:\s*).*$", lambda m: m.group(1) + new_name, text, count=1)
+    if patched == text:
+        return
+    gh_api("PUT", f"repos/{repo_full}/contents/render.yaml", {
+        "message": "Stackflow: unique Render service name",
+        "content": base64.b64encode(patched.encode("utf-8")).decode("ascii"),
+        "sha": cur.get("sha"), "branch": branch,
+    }, check=False)
+    log(f"✓ render.yaml service name set to '{new_name}'")
+
+
 def write_credentials_repo(owner: str, target_repo: str, sheet: str) -> str:
     """Store the credentials sheet in a PRIVATE repo `<target>-credentials` (never printed to logs)."""
     creds_repo = f"{target_repo}-credentials"
@@ -379,6 +398,11 @@ def main() -> int:
     repo_full = f"{owner}/{repo}"
     if repo_info.get("private"):
         log("ℹ Private repo: GitHub Pages on private repos needs a paid GitHub plan — use a public repo for free Pages.")
+    if (tpl.get("render") or {}).get("supported"):
+        try:
+            patch_render_yaml_name(repo_full, branch, render_name)
+        except Exception as exc:
+            log(f"⚠ Could not patch render.yaml name: {exc}")
 
     # ---- secrets & variables ----
     secrets_to_set = {"ADMIN_TOKEN": admin_token, "SESSION_SECRET": session_secret}
@@ -406,9 +430,11 @@ def main() -> int:
 
     # ---- Render ----
     render_info = None
+    blueprint_url = f"https://render.com/deploy?repo=https://github.com/{repo_full}"
     if use_render:
         if not render_key:
-            log("⚠ Render requested but RENDER_API_KEY secret is missing — skipped. Add it in the Stackflow repo secrets.")
+            log("ℹ No RENDER_API_KEY secret — skipping automatic Render creation. Use the 1-click Deploy to Render Blueprint link instead (no key needed):")
+            log(f"  {blueprint_url}")
         else:
             try:
                 render_info = render_ensure_service(render_key, render_owner_id, render_name, region, repo_full, branch,
@@ -488,7 +514,7 @@ def main() -> int:
         "",
         f"- **Repo:** https://github.com/{repo_full}",
         f"- **GitHub Pages:** {pages_url or '(disabled)'}",
-        f"- **Render:** {(render_info or {}).get('url') or ('(not created)' if not use_render else '(see logs)')}",
+        f"- **Render:** {(render_info or {}).get('url') or ('(not created)' if not use_render else (f'1-click Blueprint (no key): {blueprint_url}' if not render_key else '(see logs)'))}",
         f"- **Render dashboard:** {(render_info or {}).get('dashboardUrl') or 'https://dashboard.render.com'}",
         f"- **Cloudflare Worker:** {'workflow started — see Actions' if worker_started else 'not deployed'}",
         f"- **Keep-alive cron:** {'job #' + cron_id if cron_id else 'not created'}",

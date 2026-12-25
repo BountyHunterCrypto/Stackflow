@@ -35,6 +35,8 @@ It was built for [PitTool](https://github.com/BountyHunterCrypto/PitTool) (Hypix
 
 > ⚠ In GitHub-only mode use `password_mode = generate` — workflow inputs (including `custom_password`) are visible in the run's metadata. For a custom password use the website (Option B) or edit the secret later in your repo's settings.
 
+> **No Render API key? No problem.** Render is optional: leave the Render API key blank and Stackflow still creates the repo, Pages, secrets and Blueprint link — then click **Deploy Render (1-click Blueprint)** in the results (Render generates `PITTOOL_ADMIN_TOKEN` itself via `generateValue: true`). Stackflow also renames `render.yaml`'s service to your repo name so the Blueprint never collides. And for the Worker backend you don't need any token at all when running locally: `npx wrangler login` (browser OAuth) + `node worker/deploy.mjs` — see PitTool's README “Zero-API-key setup”. A keyless keep-alive Worker lives in PitTool's `keepalive/` folder (`npx wrangler deploy`).
+
 ### Option B — The website (fill the form → one button)
 Open **https://bountyhuntercrypto.github.io/Stackflow/** (or your own copy), fill in:
 1. **Template** — PitTool (full stack) or Stackflow website.
