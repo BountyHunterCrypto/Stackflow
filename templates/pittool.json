@@ -1,0 +1,11 @@
+{
+  "id": "pittool",
+  "name": "PitTool — Hypixel Pit stats, trading & utility suite",
+  "source": { "owner": "BountyHunterCrypto", "repo": "PitTool" },
+  "pages": { "enabled": true, "dir": "/docs", "url": "https://{owner}.github.io/{repo}/" },
+  "render": { "supported": true, "dockerfile": "./Dockerfile", "dockerContext": ".", "plan": "free", "healthCheckPath": "/" },
+  "worker": { "supported": true, "workflow": "deploy-worker.yml" },
+  "setup_workflow": "stackflow-setup.yml",
+  "default_repo_name": "pittool-site",
+  "description": "My own free PitTool stack: GitHub Pages (static) + Render (full Python backend) + Cloudflare Worker + D1 (always-on backend)."
+}

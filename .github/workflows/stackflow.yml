@@ -1,0 +1,142 @@
+name: Stackflow — create my own free website stack
+
+# Runs entirely on GitHub — no website needed.
+# Fill in the inputs and press "Run workflow"; Stackflow creates the repo from a template, generates
+# strong secrets, stores them as encrypted repo secrets, enables GitHub Pages, optionally creates a
+# free Render web service + cron-job.org keep-alive job + Cloudflare Worker deploy, and writes the
+# generated credentials into a PRIVATE companion repo "<repo>-credentials".
+#
+# One-time setup in THIS repo:
+#   Settings → Secrets and variables → Actions → New repository secret:
+#     STACKFLOW_ADMIN_TOKEN = GitHub PAT with "repo" + "workflow" scopes (classic)  [required]
+#     RENDER_API_KEY        = Render API key (Account Settings → API Keys)         [optional, for Render]
+#     CRONJOB_API_KEY       = cron-job.org API key (Console → Settings)            [optional, for keep-alive]
+#     CLOUDFLARE_API_TOKEN  = Cloudflare token (Workers Scripts:Edit + D1:Edit)   [optional, for Worker]
+#     CLOUDFLARE_ACCOUNT_ID = Cloudflare Account ID                                [optional, for Worker]
+#     HYPIXEL_API_KEY       = Hypixel API key                                      [optional, for PitTool]
+#   Optional variable: RENDER_OWNER_ID (Render workspace id; defaults to your first workspace)
+#
+# ⚠ For custom passwords use the Stackflow website (docs/) — workflow_dispatch inputs are visible in
+#   run metadata. With password_mode=generate a strong password is generated and stored only in the
+#   private credentials repo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 'What to deploy'
+        required: true
+        default: 'pittool'
+        type: choice
+        options:
+          - pittool
+          - stackflow-site
+      repo_name:
+        description: 'New repository name (lowercase letters, digits, hyphens)'
+        required: true
+        default: 'pittool-site'
+      owner:
+        description: 'GitHub owner (user or org) — leave blank for your account'
+        required: false
+        default: ''
+      site_name:
+        description: 'Site name (display name)'
+        required: false
+        default: 'My PitTool'
+      admin_email:
+        description: 'Admin email (stored as a repo variable, written to the credentials sheet)'
+        required: false
+        default: ''
+      admin_username:
+        description: 'Admin username (defaults to your GitHub login)'
+        required: false
+        default: ''
+      password_mode:
+        description: 'Admin password: generate a strong one (stored in private credentials repo) or use custom_password'
+        required: true
+        default: 'generate'
+        type: choice
+        options:
+          - generate
+          - custom
+      custom_password:
+        description: 'Custom admin password (only if password_mode=custom — visible in run inputs; prefer the website)'
+        required: false
+        default: ''
+      use_pages:
+        description: 'Enable GitHub Pages'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+      use_render:
+        description: 'Create a free Render web service (needs RENDER_API_KEY secret + Render connected to GitHub)'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+      render_service_name:
+        description: 'Render service name (blank = same as repo name)'
+        required: false
+        default: ''
+      render_region:
+        description: 'Render region'
+        required: true
+        default: 'oregon'
+        type: choice
+        options: [oregon, ohio, virginia, frankfurt, singapore]
+      use_worker:
+        description: 'Deploy the Cloudflare Worker + D1 backend (needs CLOUDFLARE_* secrets)'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['true', 'false']
+      use_cron:
+        description: 'Create a cron-job.org keep-alive job for the Render URL (needs CRONJOB_API_KEY secret)'
+        required: true
+        default: 'true'
+        type: choice
+        options: ['true', 'false']
+      private_repo:
+        description: 'Make the new repo private (note: free GitHub Pages needs a public repo)'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+jobs:
+  stackflow:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Stackflow
+        env:
+          GH_TOKEN: ${{ secrets.STACKFLOW_ADMIN_TOKEN }}
+          APP: ${{ inputs.app }}
+          REPO_NAME: ${{ inputs.repo_name }}
+          OWNER: ${{ inputs.owner }}
+          BRANCH: main
+          SITE_NAME: ${{ inputs.site_name }}
+          ADMIN_EMAIL: ${{ inputs.admin_email }}
+          ADMIN_USERNAME: ${{ inputs.admin_username }}
+          PASSWORD_MODE: ${{ inputs.password_mode }}
+          CUSTOM_PASSWORD: ${{ inputs.custom_password }}
+          USE_PAGES: ${{ inputs.use_pages }}
+          USE_RENDER: ${{ inputs.use_render }}
+          RENDER_SERVICE_NAME: ${{ inputs.render_service_name }}
+          RENDER_REGION: ${{ inputs.render_region }}
+          USE_WORKER: ${{ inputs.use_worker }}
+          USE_CRON: ${{ inputs.use_cron }}
+          PRIVATE_REPO: ${{ inputs.private_repo }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          CRONJOB_API_KEY: ${{ secrets.CRONJOB_API_KEY }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          HYPIXEL_API_KEY: ${{ secrets.HYPIXEL_API_KEY }}
+          RENDER_OWNER_ID: ${{ vars.RENDER_OWNER_ID }}
+        run: python scripts/stackflow.py

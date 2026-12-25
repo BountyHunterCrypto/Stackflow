@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stackflow — create your own free website stack</title>
+  <meta name="description" content="Stackflow creates a complete free website stack (GitHub Pages + Render + Cloudflare Worker + D1 + keep-alive cron) from one form or one GitHub Action.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="#top"><span class="logo-icon">⚡</span> Stackflow <span class="logo-tag">free stack builder</span></a>
+      <nav class="nav">
+        <a href="#builder">Builder</a>
+        <a href="#github-only">GitHub-only mode</a>
+        <a href="#what-you-need">What you need</a>
+        <a href="#how-it-works">How it works</a>
+        <a id="repoLink" href="https://github.com/BountyHunterCrypto/Stackflow" target="_blank" rel="noopener">GitHub repo ↗</a>
+        <a id="readmeLink" href="https://github.com/BountyHunterCrypto/Stackflow/blob/main/README.md" target="_blank" rel="noopener">README ↗</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container" id="top">
+    <section class="hero card">
+      <h1>Create your own <span class="grad">free website stack</span> — fill in the form, press one button.</h1>
+      <p class="muted">Stackflow creates a new GitHub repo from a template, generates strong passwords/secrets, saves them as encrypted GitHub secrets, enables GitHub Pages, optionally creates a free <b>Render</b> web service, a <b>Cloudflare Worker + D1</b> backend and a <b>cron-job.org</b> keep-alive job, and writes your login details into a private credentials repo / downloadable file.</p>
+      <div class="hero-badges">
+        <span class="badge">🟢 $0 — free tiers only</span>
+        <span class="badge">🔐 no secrets stored on this site</span>
+        <span class="badge">⚙️ works without this website too (GitHub Actions)</span>
+        <span class="badge">🪞 can build its own website</span>
+      </div>
+    </section>
+
+    <section class="card" id="builder">
+      <h2>🚀 Stackflow builder</h2>
+      <div class="notice">🔐 <b>Nothing you type here is saved or sent to us.</b> Tokens go only to <code>api.github.com</code> / <code>api.cloudflare.com</code> (and into your new repo's encrypted Actions secrets). Generated passwords are shown once — download the credentials sheet and keep it in your password manager. Reload the page and everything is gone.</div>
+
+      <h3>1 · What do you want to build?</h3>
+      <div class="grid">
+        <label class="field wide"><span>Template</span>
+          <select id="appSelect">
+            <option value="pittool" selected>PitTool — Hypixel Pit stats, pricing, item tracking &amp; tools (Pages + Render + Worker + D1)</option>
+            <option value="stackflow-site">Stackflow website — this automation tool itself (static GitHub Pages)</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted small" id="appDesc"></p>
+
+      <h3>2 · Your GitHub account</h3>
+      <div class="grid">
+        <label class="field wide"><span>GitHub token <em>(classic PAT with <code>repo</code> + <code>workflow</code> scopes — <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Stackflow%20Builder" target="_blank" rel="noopener">create one here ↗</a>)</em></span>
+          <input id="ghToken" type="password" autocomplete="off" placeholder="ghp_… or github_pat_…">
+        </label>
+        <label class="field"><span>Owner <em>(blank = your account)</em></span>
+          <input id="owner" type="text" placeholder="your-github-username">
+        </label>
+        <label class="field"><span>New repository name</span>
+          <input id="repoName" type="text" value="pittool-site" placeholder="pittool-site">
+        </label>
+        <label class="field"><span>Branch</span>
+          <input id="branch" type="text" value="main">
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn ghost" id="verifyBtn" type="button">🔍 Verify GitHub token</button>
+        <span class="muted small" id="verifyOut"></span>
+      </div>
+
+      <h3>3 · Site details &amp; admin password</h3>
+      <div class="grid">
+        <label class="field"><span>Site name</span>
+          <input id="siteName" type="text" value="My PitTool" placeholder="My PitTool">
+        </label>
+        <label class="field"><span>Admin email</span>
+          <input id="adminEmail" type="email" placeholder="you@example.com">
+        </label>
+        <label class="field"><span>Admin username</span>
+          <input id="adminUser" type="text" placeholder="(defaults to your GitHub login)">
+        </label>
+      </div>
+      <div class="pw-box">
+        <div class="pw-mode">
+          <label class="radio"><input type="radio" name="pwMode" value="generate" checked> <b>Generate a strong password automatically</b> <span class="muted small">(recommended — 24 chars, saved as <code>ADMIN_TOKEN</code> + written to your credentials file/private repo)</span></label>
+          <label class="radio"><input type="radio" name="pwMode" value="custom"> <b>Use my own password</b> <span class="muted small">(used for all admin processes that need it — stored only as an encrypted GitHub secret + in your credentials sheet)</span></label>
+        </div>
+        <div class="pw-custom" id="pwCustomWrap" style="display:none">
+          <input id="customPw" type="password" autocomplete="new-password" placeholder="Type your own admin password…">
+          <span class="muted small">Strength: <b id="pwStrength">—</b></span>
+        </div>
+        <div class="pw-gen" id="pwGenWrap">
+          <div class="pw-gen-value"><code id="genPw">…</code></div>
+          <button class="btn ghost sm" id="regenPw" type="button">🎲 Regenerate</button>
+          <button class="btn ghost sm" id="copyPw" type="button">📋 Copy</button>
+        </div>
+        <p class="muted small">The password becomes the app's <code>ADMIN_TOKEN</code> secret (and <code>PITTOOL_ADMIN_TOKEN</code> on Render, which locks the <code>/api/config</code> endpoint). A random <code>SESSION_SECRET</code> is generated too. Both are written to your credentials sheet — <b>save it, then delete the local file / private repo copy.</b></p>
+      </div>
+
+      <h3>4 · Optional backends <span class="muted small">(all free — tick what you have keys for)</span></h3>
+      <div class="stack-list">
+        <div class="stack-item">
+          <label class="check"><input type="checkbox" id="useRender" checked> <b>🟣 Render</b> — full Python backend (free web service, sleeps 15 min idle unless kept alive)</label>
+          <div class="grid sub">
+            <label class="field wide"><span>Render API key <em>(<a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Account Settings → API Keys ↗</a>; connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render → Account Settings → GitHub ↗</a> first)</em></span>
+              <input id="renderKey" type="password" autocomplete="off" placeholder="rnd_…">
+            </label>
+            <label class="field"><span>Render service name <em>(blank = repo name)</em></span>
+              <input id="renderName" type="text" placeholder="pittool-site">
+            </label>
+            <label class="field"><span>Region</span>
+              <select id="renderRegion">
+                <option value="oregon" selected>Oregon (US West)</option>
+                <option value="ohio">Ohio (US East)</option>
+                <option value="virginia">Virginia (US East)</option>
+                <option value="frankfurt">Frankfurt (EU)</option>
+                <option value="singapore">Singapore (Asia)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="stack-item">
+          <label class="check"><input type="checkbox" id="useCron" checked> <b>⏰ Keep-alive cron</b> — cron-job.org pings Render every 10 min so it never sleeps (free)</label>
+          <div class="grid sub">
+            <label class="field wide"><span>cron-job.org API key <em>(<a href="https://console.cron-job.org/settings" target="_blank" rel="noopener">Console → Settings → API key ↗</a>)</em></span>
+              <input id="cronKey" type="password" autocomplete="off" placeholder="cron-job.org API key">
+            </label>
+          </div>
+        </div>
+        <div class="stack-item">
+          <label class="check"><input type="checkbox" id="useWorker"> <b>🟠 Cloudflare Worker + D1</b> — always-on backend, never sleeps (free)</label>
+          <div class="grid sub">
+            <label class="field"><span>Cloudflare API token <em>(<a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">create token ↗</a>: Edit Cloudflare Workers + Account → D1 → Edit)</em></span>
+              <input id="cfToken" type="password" autocomplete="off" placeholder="cf token…">
+            </label>
+            <label class="field"><span>Cloudflare Account ID <em>(<a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Workers &amp; Pages overview ↗</a>)</em></span>
+              <input id="cfAccount" type="text" placeholder="32-char account id">
+            </label>
+          </div>
+        </div>
+        <div class="stack-item">
+          <label class="check"><input type="checkbox" id="useHypixel"> <b>🎮 Hypixel API key</b> — optional live Hypixel data for Render/local (free at <a href="https://developer.hypixel.net/" target="_blank" rel="noopener">developer.hypixel.net ↗</a>)</label>
+          <div class="grid sub">
+            <label class="field wide"><span>Hypixel API key</span>
+              <input id="hypixelKey" type="password" autocomplete="off" placeholder="optional">
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="run-row">
+        <button class="btn big" id="runBtn" type="button">🚀 Create my stack</button>
+        <button class="btn ghost" id="clearBtn" type="button">🧹 Clear secrets from this page</button>
+      </div>
+      <div id="log" class="log"><div class="log-line muted">Ready. Fill in the form above and press “Create my stack”.</div></div>
+      <div id="results"></div>
+
+      <div id="credsCard" class="creds-card" style="display:none">
+        <h3>🔑 Your credentials sheet <span class="muted small">(shown once — save it now)</span></h3>
+        <p class="muted small">Put this in your password manager (or print it), then delete the downloaded file. Nothing on this page stores it.</p>
+        <pre id="credsText"></pre>
+        <div class="row">
+          <button class="btn" id="downloadCreds" type="button">⬇ Download credentials .txt</button>
+          <button class="btn ghost" id="copyCreds" type="button">📋 Copy credentials</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="github-only">
+      <h2>⚙️ GitHub-only mode — no website needed</h2>
+      <p>You don't need this page at all. Everything also runs as a GitHub Actions workflow in the <a id="repoLink2" href="https://github.com/BountyHunterCrypto/Stackflow" target="_blank" rel="noopener">Stackflow repo</a>.</p>
+      <ol class="steps">
+        <li><b>Fork or use</b> the <a id="repoLink3" href="https://github.com/BountyHunterCrypto/Stackflow" target="_blank" rel="noopener">BountyHunterCrypto/Stackflow</a> repo (or use it directly — you only need to add secrets to your copy).</li>
+        <li>Create a GitHub token: <a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Stackflow" target="_blank" rel="noopener">classic PAT with <code>repo</code> + <code>workflow</code> ↗</a>.</li>
+        <li>In <b>your Stackflow repo</b>: <a href="https://github.com/BountyHunterCrypto/Stackflow/settings/secrets/actions" target="_blank" rel="noopener">Settings → Secrets and variables → Actions ↗</a> → add <code>STACKFLOW_ADMIN_TOKEN</code> = that token. Optional: <code>RENDER_API_KEY</code>, <code>CRONJOB_API_KEY</code>, <code>CLOUDFLARE_API_TOKEN</code>, <code>CLOUDFLARE_ACCOUNT_ID</code>, <code>HYPIXEL_API_KEY</code>.</li>
+        <li>Open <a href="https://github.com/BountyHunterCrypto/Stackflow/actions/workflows/stackflow.yml" target="_blank" rel="noopener">Actions → “Stackflow — create my own free website stack” → Run workflow ↗</a>, pick the app, repo name, site name, admin email/username, password mode (<code>generate</code>), Render/Worker/cron toggles → <b>Run workflow</b>.</li>
+        <li>Wait ~1–3 minutes. The run summary lists your new repo, Pages URL, Render URL and a link to the <b>private credentials repo</b> (<code>&lt;repo&gt;-credentials</code> → <code>credentials.md</code>) that holds the generated admin password. Move it to your password manager and delete that repo.</li>
+      </ol>
+      <p class="muted small">⚠ In GitHub-only mode use <code>password_mode = generate</code> — workflow inputs (including <code>custom_password</code>) are visible in the run's metadata, so custom passwords should be set through this website (which never logs them) or later in the repo's secrets.</p>
+    </section>
+
+    <section class="card" id="what-you-need">
+      <h2>🔑 What you need (all free — direct links)</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Thing</th><th>Where to get it</th><th>Used for</th></tr></thead>
+          <tbody>
+            <tr><td><b>GitHub token</b> (required)</td><td><a href="https://github.com/settings/tokens/new?scopes=repo,workflow&description=Stackflow%20Builder" target="_blank" rel="noopener">Create classic PAT (repo + workflow pre-selected) ↗</a></td><td>create the repo, save secrets, enable Pages, start workflows</td></tr>
+            <tr><td><b>Render API key</b> (optional)</td><td><a href="https://dashboard.render.com/u/settings/api-keys" target="_blank" rel="noopener">Render → Account Settings → API Keys ↗</a> · connect GitHub in <a href="https://dashboard.render.com/" target="_blank" rel="noopener">Render dashboard ↗</a></td><td>auto-create the free Render web service</td></tr>
+            <tr><td><b>cron-job.org API key</b> (optional)</td><td><a href="https://console.cron-job.org/settings" target="_blank" rel="noopener">cron-job.org Console → Settings ↗</a></td><td>auto-create the 10-minute keep-alive ping</td></tr>
+            <tr><td><b>Cloudflare token + Account ID</b> (optional)</td><td><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">API tokens ↗</a> (Edit Cloudflare Workers + Account → D1 → Edit) · Account ID on <a href="https://dash.cloudflare.com/?to=/:account/workers-and-pages" target="_blank" rel="noopener">Workers &amp; Pages ↗</a></td><td>auto-create D1 + deploy the Worker backend</td></tr>
+            <tr><td><b>Hypixel API key</b> (optional)</td><td><a href="https://developer.hypixel.net/" target="_blank" rel="noopener">developer.hypixel.net ↗</a></td><td>live Hypixel data on Render (otherwise PitPanda's public cache is used)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted small">Accounts themselves must be created by you (free sign-up on each site — Stackflow never asks for your passwords and never signs up on your behalf). Everything after that is automated.</p>
+    </section>
+
+    <section class="card" id="how-it-works">
+      <h2>🧠 How it works</h2>
+      <div class="how-grid">
+        <div class="how-card"><div class="how-num">1</div><b>Repo from template</b><div class="muted small">Creates <code>&lt;owner&gt;/&lt;repo&gt;</code> from the template repo with GitHub's “generate from template” API (falls back to fork + rename).</div></div>
+        <div class="how-card"><div class="how-num">2</div><b>Strong secrets</b><div class="muted small">Generates a 24-char admin password + 48-byte session secret in your browser (WebCrypto), or uses yours. Stored only as encrypted GitHub secrets (<code>ADMIN_TOKEN</code>, <code>SESSION_SECRET</code>).</div></div>
+        <div class="how-card"><div class="how-num">3</div><b>Secrets &amp; variables</b><div class="muted small">Encrypted in-browser with a libsodium sealed box and saved via the GitHub API into your new repo: Render, Cloudflare, cron-job.org, Hypixel, admin token, site name/email/username.</div></div>
+        <div class="how-card"><div class="how-num">4</div><b>GitHub Pages</b><div class="muted small">Enables Pages (branch <code>main</code>, folder <code>/docs</code>) and triggers a build → your static site is live.</div></div>
+        <div class="how-card"><div class="how-num">5</div><b>Render + cron (in your repo's Actions)</b><div class="muted small">Dispatches the repo's <code>stackflow-setup.yml</code> workflow: calls the Render API to create the free Docker web service (with <code>PITTOOL_ADMIN_TOKEN</code> set) and the cron-job.org API to create the keep-alive job.</div></div>
+        <div class="how-card"><div class="how-num">6</div><b>Worker + D1</b><div class="muted small">Dispatches <code>deploy-worker.yml</code>: creates the <code>pittool-db</code> D1 database, applies the schema and deploys the Worker — always on, never sleeps.</div></div>
+      </div>
+      <p class="muted small">Self-hosting proof: this Stackflow website is deployed on GitHub Pages and was built with Stackflow itself (template <code>stackflow-site</code>).</p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    Stackflow · <a id="repoLink4" href="https://github.com/BountyHunterCrypto/Stackflow" target="_blank" rel="noopener">GitHub</a> · free tiers only · not affiliated with GitHub, Render, Cloudflare, cron-job.org or Hypixel
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

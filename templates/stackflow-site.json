@@ -1,0 +1,10 @@
+{
+  "id": "stackflow-site",
+  "name": "Stackflow website — this automation tool (static GitHub Pages site)",
+  "source": { "owner": "BountyHunterCrypto", "repo": "Stackflow" },
+  "pages": { "enabled": true, "dir": "/docs", "url": "https://{owner}.github.io/{repo}/" },
+  "render": { "supported": false },
+  "worker": { "supported": false },
+  "default_repo_name": "stackflow-site",
+  "description": "My own copy of the Stackflow website (free GitHub Pages). Proves the tool can build itself."
+}
