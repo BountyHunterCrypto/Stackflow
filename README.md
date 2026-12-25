@@ -1,6 +1,7 @@
 # ⚡ Stackflow — create your own free website stack in one click
 
 **🌐 Stackflow website:** https://bountyhuntercrypto.github.io/Stackflow/ · **📦 Repo:** https://github.com/BountyHunterCrypto/Stackflow
+**🪞 Copy built by Stackflow itself (GitHub-only run):** https://bountyhuntercrypto.github.io/stackflow-site/ · [source repo](https://github.com/BountyHunterCrypto/stackflow-site)
 
 Stackflow creates a **complete, free, auto-deploying website stack** for you — a new GitHub repo, GitHub Pages, a full Python backend on Render, an always-on Cloudflare Worker + D1 backend, a keep-alive cron job, strong generated passwords, and all the settings wired up — from **one form** (the website) **or one GitHub Actions run** (no website needed).
 
