@@ -107,6 +107,15 @@ Stackflow/
 
 ---
 
+## 🧾 Accounts & tokens — manual by design (no auto-signup bots)
+
+Stackflow deliberately does **not** automate creating accounts on Cloudflare / Render / cron-job.org (no Playwright signup bots, no throwaway mail.tm inboxes, no anti-detection flags). Those providers require a human sign-up with CAPTCHA/email verification; automating it with disposable emails breaks their terms and risks your accounts being banned. Instead:
+
+1. Create the free account(s) yourself (links in the table below — ~1 minute each).
+2. Create the token(s) you want (links + exact permissions in the table).
+3. Paste them into the Stackflow website **or** run the GitHub-only workflow — every token is **verified against the provider's API before anything is created** (GitHub `/user`; Cloudflare `/user/tokens/verify` + D1 list; Render `/v1/owners`; cron-job.org `/jobs`). Invalid ones are skipped with a clear message (e.g. bad Render key → 1-click Blueprint link instead).
+4. Prefer the terminal? Every PitTool copy created by Stackflow includes **`deploy.sh` / `deploy.ps1`**: copy `provisioned.example.json` → `provisioned.json`, paste your own keys, run `bash deploy.sh` (or `pwsh -File deploy.ps1`) — it verifies the tokens, builds + deploys the Worker + D1, sets GitHub Actions secrets, deploys the `keepalive/` Worker and creates the cron-job.org job. See PitTool's README → “One-command deploy from provisioned.json”.
+
 ## 🔑 What you need (direct links)
 
 | Thing | Where | Required? |

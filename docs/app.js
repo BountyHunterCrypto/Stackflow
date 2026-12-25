@@ -205,16 +205,43 @@
     const out = $('#verifyOut');
     if (!token) { out.innerHTML = '<span class="bad">Enter a GitHub token first.</span>'; return null; }
     out.textContent = 'Checking…';
+    const lines = [];
+    let me = null;
     try {
-      const me = await ghApi(token, 'GET', '/user');
-      out.innerHTML = '<span class="ok">✓ Token valid — signed in as @' + esc(me.login) + '</span>';
+      me = await ghApi(token, 'GET', '/user');
+      lines.push('<span class="ok">✓ GitHub token valid — signed in as @' + esc(me.login) + '</span>');
       if (!$('#owner').value.trim()) $('#owner').placeholder = me.login + ' (your account)';
       if (!$('#adminUser').value.trim()) $('#adminUser').placeholder = me.login;
-      return me;
     } catch (e) {
-      out.innerHTML = '<span class="bad">✗ ' + esc(e.message) + (e.status === 401 ? ' — token invalid or expired.' : '') + '</span>';
-      return null;
+      lines.push('<span class="bad">✗ GitHub token: ' + esc(e.message) + (e.status === 401 ? ' — token invalid or expired.' : '') + '</span>');
     }
+    // Cloudflare token + D1 permission (both APIs allow browser CORS)
+    const cfToken = val('cfToken'), cfAccount = val('cfAccount');
+    if (cfToken && cfAccount) {
+      try {
+        await cfApi(cfToken, 'GET', '/user/tokens/verify');
+        await cfApi(cfToken, 'GET', '/accounts/' + encodeURIComponent(cfAccount) + '/d1/database');
+        lines.push('<span class="ok">✓ Cloudflare token valid + Account → D1 → Edit access confirmed</span>');
+      } catch (e) {
+        lines.push('<span class="bad">✗ Cloudflare token / D1: ' + esc(e.message) + ' — needs Workers Scripts:Edit + Account → D1 → Edit (and the right Account ID)</span>');
+      }
+    } else if (cfToken || cfAccount) {
+      lines.push('<span class="warn">⚠ Cloudflare needs BOTH the API token and the Account ID</span>');
+    }
+    // cron-job.org key (CORS allowed)
+    const cronKey = val('cronKey');
+    if (cronKey) {
+      try {
+        const r = await fetch('https://api.cron-job.org/jobs', { headers: { Authorization: 'Bearer ' + cronKey } });
+        if (r.ok) lines.push('<span class="ok">✓ cron-job.org API key valid</span>');
+        else lines.push('<span class="bad">✗ cron-job.org API key rejected (HTTP ' + r.status + ') — copy it from console.cron-job.org → Settings</span>');
+      } catch (e) {
+        lines.push('<span class="warn">⚠ Could not check the cron-job.org key from this browser (' + esc(e.message) + ') — it will be verified by the workflow.</span>');
+      }
+    }
+    if (val('renderKey')) lines.push('<span class="muted">ℹ Render API key: Render blocks browser calls (no CORS) — it is verified automatically by the Stackflow Setup workflow before anything is created; an invalid key is skipped and you get a 1-click Blueprint link instead.</span>');
+    out.innerHTML = lines.join('<br>');
+    return me;
   }
 
   async function ensureRepo(token, owner, repo, tpl) {

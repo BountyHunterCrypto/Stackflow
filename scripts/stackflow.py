@@ -135,6 +135,30 @@ def http_json(method: str, url: str, token: str, body=None, timeout: int = 40):
             return exc.code, {"error": raw[:300]}
 
 
+def verify_cf(token: str, account_id: str) -> tuple[bool, str]:
+    code, j = http_json("GET", "https://api.cloudflare.com/client/v4/user/tokens/verify", token)
+    if code != 200 or not (isinstance(j, dict) and j.get("success")):
+        return False, f"Cloudflare token invalid (HTTP {code}) — create one at https://dash.cloudflare.com/profile/api-tokens"
+    code2, _j2 = http_json("GET", f"https://api.cloudflare.com/client/v4/accounts/{account_id}/d1/database", token)
+    if code2 != 200:
+        return False, f"Cloudflare token lacks Account → D1 → Edit (D1 list HTTP {code2}) — add that permission to the token"
+    return True, "ok"
+
+
+def verify_render(key: str) -> tuple[bool, str]:
+    code, _j = http_json("GET", RENDER_API + "/owners?limit=1", key)
+    if code != 200:
+        return False, f"Render API key rejected (HTTP {code}) — create one at https://dashboard.render.com/u/settings/api-keys"
+    return True, "ok"
+
+
+def verify_cron(key: str) -> tuple[bool, str]:
+    code, _j = http_json("GET", CRON_API + "/jobs", key)
+    if code != 200:
+        return False, f"cron-job.org API key rejected (HTTP {code}) — copy it from https://console.cron-job.org/settings"
+    return True, "ok"
+
+
 def gen_password(length: int = 24) -> str:
     alphabet = string.ascii_letters + string.digits + "!@#$%^&*-_=+"
     while True:
@@ -385,6 +409,32 @@ def main() -> int:
     hypixel_key = env("HYPIXEL_API_KEY")
     deploy_hook = env("RENDER_DEPLOY_HOOK")
     render_owner_id = env("RENDER_OWNER_ID")
+
+    # ---- verify every provided provider token BEFORE doing anything (fail early with clear messages) ----
+    if cf_token and cf_account:
+        ok, msg = verify_cf(cf_token, cf_account)
+        if ok:
+            log("✓ Cloudflare token verified (Workers + D1 access)")
+        else:
+            log(f"⚠ {msg} — skipping Cloudflare Worker setup (secrets not saved).")
+            cf_token, cf_account = "", ""
+    elif cf_token or cf_account:
+        log("⚠ Cloudflare needs BOTH CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID — skipping Worker setup.")
+        cf_token, cf_account = "", ""
+    if render_key:
+        ok, msg = verify_render(render_key)
+        if ok:
+            log("✓ Render API key verified")
+        else:
+            log(f"⚠ {msg} — skipping automatic Render creation; a 1-click Blueprint link will be shown instead.")
+            render_key = ""
+    if cron_key:
+        ok, msg = verify_cron(cron_key)
+        if ok:
+            log("✓ cron-job.org API key verified")
+        else:
+            log(f"⚠ {msg} — skipping keep-alive cron job.")
+            cron_key = ""
 
     admin_token = custom_password if (password_mode == "custom" and custom_password) else gen_password(24)
     session_secret = pysecrets.token_urlsafe(48)
